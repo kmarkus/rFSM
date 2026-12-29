@@ -29,6 +29,7 @@ extensibility of its host language.
     - [`rfsm.await`: trigger transition only after receiving multiple events](#rfsmawait-trigger-transition-only-after-receiving-multiple-events)
     - [`rfsm.pp`: configurable and colorized debug output](#rfsmpp-configurable-and-colorized-debug-output)
     - [`rfsm.checkevents`: check for unknown events](#rfsmcheckevents-check-for-unknown-events)
+    - [Writing your own extension](#writing-your-own-extension)
 - [Tools](#tools)
     - [`rfsm-sim` tool: simple rfsm simulator](#rfsm-sim-tool-simple-rfsm-simulator)
     - [`rfsm2json`: convert a model to JSON](#rfsm2json-convert-a-model-to-json)
@@ -365,6 +366,24 @@ intention is to constrain the states from which one can reach the
 `off` state: turning the device off is only permitted if it is not
 moving.
 
+A single dot refers to the composite state that contains the
+transition:
+
+```Lua
+a = rfsm.state{
+   x = rfsm.state{},
+   y = rfsm.state{},
+   rfsm.trans{ src='initial', tgt='x' },
+   rfsm.trans{ src='.', tgt='.y', events={ 'e_y' } },
+   rfsm.trans{ src='y', tgt='.', events={ 'e_restart' } },
+}
+```
+
+With `src='.'` the transition can be taken from any substate, and `a` is
+exited and entered again. With `tgt='.'` it leads to the `initial`
+connector of `a`, without leaving `a`. `src='.'` is not supported at the
+toplevel (root) state.
+
 At last, *absolute* references begin with `root.`. Using absolute syntax
 is **strongly discouraged** for anything other than testing, as it breaks
 *compositionality*: if a state machine is used within a larger state
@@ -687,6 +706,51 @@ To use, just require the module before creating your fsm. Important:
 load it *after* other plugins that transform events (such as
 timeevents), so that it picks up the transformed events.
 
+### Writing your own extension
+
+An extension is a function added to the `rfsm.preproc` list. This one
+counts how often each leaf state is entered:
+
+```Lua
+local rfsm = require("rfsm")
+local utils = require("utils")
+
+local function count_entries(fsm)
+   fsm._entries = {}
+   rfsm.mapfsm(function (s)
+      local function count()
+         fsm._entries[s._fqn] = (fsm._entries[s._fqn] or 0) + 1
+      end
+      s.entry = utils.advise('before', s.entry, count)
+   end, fsm, rfsm.is_leaf)
+end
+
+rfsm.preproc[#rfsm.preproc+1] = count_entries
+```
+
+After running an fsm that was initialized with this extension loaded,
+`fsm._entries` contains e.g. `{ ['root.on']=2, ['root.off']=1 }`.
+
+- `rfsm.init` calls each `preproc` function with the root `fsm`, in the
+  order in which they were added. This applies to **every** fsm
+  initialized afterwards.
+- At this point the `src` and `tgt` of transitions are references to the
+  states and connectors, `events` is always a table (or `nil`) and
+  `e_done` is expanded to `e_done@fqn`. `events` can still be modified.
+- Prefix fields that you add to the fsm or its states with `_`. Such
+  fields are ignored when the model is traversed.
+- Use `utils.advise('before'|'after', oldfun, newfun)` to extend an
+  `entry` or `exit` function without losing the existing one.
+- To run code in each step, use `pre_step_hook_add` or
+  `post_step_hook_add` (see [Hooks](#hooks)). By default a new hook runs
+  *after* the existing ones, use `where='before'` to run it first.
+- `rfsm.mapfsm(func, fsm, pred)` calls `func(obj, parent, name)` for all
+  elements for which `pred` is true, e.g. `rfsm.is_state`,
+  `rfsm.is_leaf`, `rfsm.is_conn` or `rfsm.is_trans`.
+
+[`src/rfsm/checkevents.lua`](src/rfsm/checkevents.lua) is a small
+complete extension.
+
 ## Tools
 
 Command-line programs for working with rFSM models from the outside.
@@ -887,6 +951,12 @@ step/run functions. Used only for debugging purposes.
   table as their fourth argument: `effect(fsm, tr, 'effect', events)`.
 - the Lua modules now live under `src/rfsm/`; the `require` names are
   unchanged (`rfsm`, `rfsm.pp`, `rfsm.timeevent`, …).
+
+- `rfsm.init` now fails if the `src` or `tgt` of a transition is not a
+  state or connector (e.g. a plain table instead of `rfsm.state{}`).
+- `rfsm.init` now fails if `e_done` is used on a transition leaving a
+  connector. It never triggered, use it on the transition leaving the
+  state.
 
 **New, backwards-compatible additions:**
 
