@@ -103,4 +103,25 @@ function TestTimeevent:test_legacy_string_syntax()
    lu.assert_equals(C.fqn(fsm), "root.b")
 end
 
+-- several time events on transitions leaving the same state must all fire
+function TestTimeevent:test_multiple_timers_per_state()
+   local e_after = self.e_after
+   local function mk(first, second)
+      return C.init(rfsm.csta{
+         a = rfsm.sista{},
+         short = rfsm.sista{},
+         long = rfsm.sista{},
+         rfsm.trans{ src='initial', tgt='a' },
+         rfsm.trans{ src='a', tgt=first[1], events={ e_after(first[2]) } },
+         rfsm.trans{ src='a', tgt=second[1], events={ e_after(second[2]) } },
+      })
+   end
+   local short, long = { 'short', 1 }, { 'long', 5 }
+   for _,fsm in ipairs{ mk(short, long), mk(long, short) } do
+      rfsm.run(fsm)
+      advance(2); rfsm.run(fsm); rfsm.run(fsm)
+      lu.assert_equals(C.fqn(fsm), "root.short")
+   end
+end
+
 return TestTimeevent

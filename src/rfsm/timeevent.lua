@@ -163,7 +163,7 @@ local function expand_timeevent(fsm)
 	       local reset, check = gen_timeevent_mgr(eexp, e.id, e.gettimeout,
 						      e.kind == 'at', se, fsm)
 	       tr.src.entry = utils.advise('before', tr.src.entry, reset)
-	       tr.src._check_timeevent = check
+	       tr.src._check_timeevent = utils.advise('after', tr.src._check_timeevent, check)
 	    end
 	 end
    end, fsm, rfsm.is_trans)
