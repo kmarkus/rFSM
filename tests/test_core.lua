@@ -228,4 +228,25 @@ function TestCore:test_relative_and_local_refs()
    lu.assert_equals(C.fqn(fsm), "root.operational.motors_on.moving")
 end
 
+-- a plain table instead of rfsm.state{} must be rejected by init
+function TestCore:test_init_rejects_plain_table_node()
+   local function init(src, tgt)
+      local errs = {}
+      local fsm = rfsm.init(rfsm.csta{
+         info=false, warn=false,
+         err=function(...) errs[#errs+1] = table.concat({...}, " ") end,
+         a = rfsm.sista{},
+         plain = {},
+         rfsm.trans{ src='initial', tgt='a' },
+         rfsm.trans{ src=src, tgt=tgt, events={ 'e_go' } },
+      })
+      return fsm, table.concat(errs, "\n")
+   end
+   for _,t in ipairs{ {'a', 'plain'}, {'plain', 'a'} } do
+      local fsm, errs = init(t[1], t[2])
+      lu.assert_false(fsm)
+      lu.assert_str_contains(errs, "'plain' is not a state or connector")
+   end
+end
+
 return TestCore

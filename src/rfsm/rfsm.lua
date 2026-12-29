@@ -497,6 +497,16 @@ local function __resolve_path(fsm, state_str, parent)
    return state, mes
 end
 
+-- resolve path and make sure the result is a state or connector
+local function __resolve_node(fsm, path, parent)
+   local node, mes = __resolve_path(fsm, path, parent)
+   if node and not M.is_node(node) then
+      return nil, "'" .. path .. "' is not a state or connector" ..
+	 (type(node) == 'table' and ", did you mean rfsm.state{}?" or "")
+   end
+   return node, mes
+end
+
 ----------------------------------------
 -- resolve transition src and target strings into references of the real states
 --    depends on fully qualified names
@@ -509,7 +519,7 @@ local function resolve_trans(fsm)
 
    -- resolve transition src
    local function __resolve_src(tr, parent)
-      local src, mes = __resolve_path(fsm, tr.src, parent)
+      local src, mes = __resolve_node(fsm, tr.src, parent)
       if not src then
 	 fsm.err("ERROR: resolving src failed " .. tostring(tr) .. ": " .. mes)
 	 return false
@@ -527,7 +537,7 @@ local function resolve_trans(fsm)
 	 return false
       end
 
-      local tgt, mes = __resolve_path(fsm, tr.tgt, parent)
+      local tgt, mes = __resolve_node(fsm, tr.tgt, parent)
 
       if not tgt then
 	 fsm.err("ERROR: resolving tgt failed " .. tostring(tr) .. ": " .. mes )
