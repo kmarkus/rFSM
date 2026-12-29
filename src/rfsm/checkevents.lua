@@ -28,6 +28,7 @@ local function setup_checkevents(fsm)
    -- build list of known events   
    local known_events = {
       e_init_fsm=true,
+      e_fsm_error=true,
    }
 
    rfsm.mapfsm(function(t)

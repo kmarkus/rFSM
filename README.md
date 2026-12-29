@@ -20,6 +20,7 @@ extensibility of its host language.
         - [The doo function](#the-doo-function)
         - [Configuring a State Machine](#configuring-a-state-machine)
     - [Transitions (`rfsm.transition`)](#transitions-rfsmtransition)
+    - [Handling errors (`e_fsm_error`)](#handling-errors-e_fsm_error)
     - [Connector (`rfsm.connector`)](#connector-rfsmconnector)
 - [Executing rFSM models](#executing-rfsm-models)
 - [Common pitfalls](#common-pitfalls)
@@ -403,6 +404,24 @@ rfsm.trans{ src='following', tgt='hitting', pn=10, events={ 't6' } },
 
 If possible, statecharts should be designed not to depend on priority
 numbers and introduce these rather as an optimization.
+
+### Handling errors (`e_fsm_error`)
+
+If an `entry`, `doo`, `exit` or `effect` function fails, the error is
+printed and the event `e_fsm_error` is raised. A single transition on a
+composite state handles the errors of all states inside it:
+
+```Lua
+rfsm.trans{ src='operational', tgt='error', events={ 'e_fsm_error' } }
+```
+
+- The fsm continues as if the function had returned, and the event is
+  processed in the next step. After a failed `doo` no `e_done` is raised.
+- A failing `guard` only disables its transition, no event is raised.
+- Transitions without `events` are also enabled by `e_fsm_error`.
+- Avoid handling the event with a transition whose own `exit`, `effect`
+  or `entry` always fails and that leads back to the same state: it would
+  raise the event again and `rfsm.run` would not return.
 
 ### Connector (`rfsm.connector`)
 
@@ -957,6 +976,10 @@ step/run functions. Used only for debugging purposes.
 - `rfsm.init` now fails if `e_done` is used on a transition leaving a
   connector. It never triggered, use it on the transition leaving the
   state.
+
+- the event `e_fsm_error` is raised if an `entry`, `doo`, `exit` or
+  `effect` function fails — see
+  [Handling errors](#handling-errors-e_fsm_error).
 
 **New, backwards-compatible additions:**
 

@@ -918,7 +918,7 @@ local function run_doos(fsm)
 	    doo_done = true
 	    state._doo_co = nil
 	    M.set_sta_mode(state, 'done')
-	    -- tbd: raise event
+	    M.send_events(fsm, 'e_fsm_error')
 	 else
 	    doo_idle = cr_ret or doo_idle -- this allows to provide a default, see above.
 	    if coroutine.status(state._doo_co) == 'dead' then
@@ -946,7 +946,7 @@ local function enter_one_state(fsm, state, hot)
       local succ, err = pcall(state.entry, fsm, state, 'entry')
       if not succ then
 	 fsm.err('ENTRY', "error executing entry of " ..  state._fqn .. ": ", err)
-	 -- tbd: raise event
+	 M.send_events(fsm, 'e_fsm_error')
       end
    end
 
@@ -985,7 +985,7 @@ function M.exit_state(fsm, state)
 	 local succ, err = pcall(state.exit, fsm, state, 'exit')
 	 if not succ then
 	    fsm.err('EXIT', "error executing exit of " ..  state._fqn .. ": ", err)
-	    -- tbd: raise event
+	    M.send_events(fsm, 'e_fsm_error')
 	 end
       end
 
@@ -1046,7 +1046,7 @@ local function exec_trans_effect(fsm, tr, events)
       local succ, err = pcall(tr.effect, fsm, tr, 'effect', events)
       if not succ then
 	 fsm.err('EFFECT', "error executing effect of " ..  tostring(tr) .. ": ", err)
-	 -- tbd: raise event
+	 M.send_events(fsm, 'e_fsm_error')
       end
    end
 end
@@ -1194,7 +1194,7 @@ local function is_enabled(fsm, tr, events)
       local succ, ret = pcall(tr.guard, tr, events)
       if succ == false then
 	 fsm.err('GUARD', "error executing guard of " ..  tostring(tr) .. ": ", ret)
-	 -- tdb: raise event
+	 -- no e_fsm_error here: it would trigger the guard again, forever
 	 return false
       end
       if ret == false then return false end

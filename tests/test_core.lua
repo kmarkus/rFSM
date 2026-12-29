@@ -261,4 +261,36 @@ function TestCore:test_dbg_hook_set_after_init()
    end
 end
 
+-- failing user functions raise e_fsm_error, which a transition on the
+-- enclosing composite can handle
+function TestCore:test_error_event()
+   local function boom() error("boom") end
+   local function mk(t)
+      return C.init(rfsm.csta{
+         err = false,
+         op = rfsm.csta{
+            a = rfsm.sista{ exit=t.exit },
+            b = rfsm.sista{ entry=t.entry, doo=t.doo },
+            rfsm.trans{ src='initial', tgt='a' },
+            rfsm.trans{ src='a', tgt='b', events={ 'e_go' }, guard=t.guard, effect=t.effect },
+         },
+         failed = rfsm.sista{},
+         rfsm.trans{ src='initial', tgt='op' },
+         rfsm.trans{ src='op', tgt='failed', events={ 'e_fsm_error' } },
+      })
+   end
+   local function go(t)
+      local fsm = mk(t)
+      rfsm.run(fsm)
+      C.send_run(fsm, 'e_go')
+      return C.fqn(fsm)
+   end
+   for _,f in ipairs{ 'entry', 'doo', 'exit', 'effect' } do
+      lu.assert_equals(go{ [f]=boom }, "root.failed", f)
+   end
+   lu.assert_equals(go{}, "root.op.b")
+   -- a failing guard only disables the transition
+   lu.assert_equals(go{ guard=boom }, "root.op.a")
+end
+
 return TestCore
