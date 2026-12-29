@@ -667,6 +667,10 @@ function M.check_no_otrs(fsm)
    return utils.andt(M.mapfsm(__check_no_otrs, fsm, M.is_nr_node))
 end
 
+-- default dbg hook. dbg_on lets callers skip building costly messages.
+local function null_func() end
+local function dbg_on(fsm) return fsm.dbg ~= null_func end
+
 ----------------------------------------
 -- set log/printing functions to reasonable defaults
 -- levels(default): err(true), warn(true), info(true), dbg(false)
@@ -675,11 +679,9 @@ end
 --         3) false: disable
 local function setup_printers(fsm)
 
-   local function __null_func() return end
-
    local function setup_printer(def, p)
       if fsm[p] == false then
-	 fsm[p] = __null_func
+	 fsm[p] = null_func
       elseif fsm[p] == nil then
 	 fsm[p] = def
       elseif fsm[p] == true then
@@ -690,7 +692,7 @@ local function setup_printers(fsm)
       end
    end
    foreach(setup_printer, { err=utils.stderr, warn=utils.stderr,
-			    info=utils.stdout, dbg=__null_func } )
+			    info=utils.stdout, dbg=null_func } )
 end
 
 --- initialize fsm from rfsm template
@@ -1039,7 +1041,7 @@ end
 -- Execute Part 2 of the transition: the effect
 local function exec_trans_effect(fsm, tr, events)
    -- run effect
-   fsm.dbg("EFFECT", tostring(tr))
+   if dbg_on(fsm) then fsm.dbg("EFFECT", tostring(tr)) end
    if tr.effect then
       local succ, err = pcall(tr.effect, fsm, tr, 'effect', events)
       if not succ then
@@ -1055,8 +1057,10 @@ end
 -- tbd: how does this deal with implicit entries of pstates?
 local function __exec_trans_enter(fsm, tr, lca, down_path)
    assert(#down_path >= 1)
-   fsm.dbg("TRANS_ENTER", "lca: " .. lca._fqn, "down_path: ",
-	   table.concat(map(function (s) return s._fqn end, down_path), " > "))
+   if dbg_on(fsm) then
+      fsm.dbg("TRANS_ENTER", "lca: " .. lca._fqn, "down_path: ",
+	      table.concat(map(function (s) return s._fqn end, down_path), " > "))
+   end
    -- now enter down_path
    while #down_path > 0 do
       enter_one_state(fsm, table.remove(down_path))
@@ -1156,7 +1160,7 @@ local function exec_path(fsm, path, events)
       return __exec_path(next_head)
    end
 
-   fsm.dbg("EXEC_PATH", path2str(path))
+   if dbg_on(fsm) then fsm.dbg("EXEC_PATH", path2str(path)) end
    return __exec_path(path)
 end
 
@@ -1255,7 +1259,9 @@ local function fsm_find_enabled(fsm, events)
 
    -- states is table of active states at a certain depth
    local function __find_enabled(state)
-      fsm.dbg("CHECKING", "depth:", depth, "for transitions from " .. state._fqn)
+      if dbg_on(fsm) then
+	 fsm.dbg("CHECKING", "depth:", depth, "for transitions from " .. state._fqn)
+      end
       local path = M.node_find_enabled(fsm, state, events)
       if path then return path end
       local next = M.actchild_get(state)
@@ -1271,7 +1277,9 @@ end
 ----------------------------------------
 -- attempt to transition the fsm
 local function transition(fsm, events)
-   fsm.dbg("TRANSITION", "searching transitions for events: " .. events2str(events))
+   if dbg_on(fsm) then
+      fsm.dbg("TRANSITION", "searching transitions for events: " .. events2str(events))
+   end
 
    local path = fsm_find_enabled(fsm, events)
    if not path then

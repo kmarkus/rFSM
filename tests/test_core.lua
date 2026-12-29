@@ -249,4 +249,16 @@ function TestCore:test_init_rejects_plain_table_node()
    end
 end
 
+-- dbg may be replaced after init and must then get all messages
+function TestCore:test_dbg_hook_set_after_init()
+   local fsm = on_off()
+   local ids = {}
+   fsm.dbg = function(id) ids[id] = true end
+   rfsm.run(fsm)
+   C.send_run(fsm, 'e_on')
+   for _,id in ipairs{ 'EFFECT', 'TRANS_ENTER', 'EXEC_PATH', 'CHECKING', 'TRANSITION' } do
+      lu.assert_true(ids[id], id)
+   end
+end
+
 return TestCore
