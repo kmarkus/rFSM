@@ -87,4 +87,21 @@ function TestConnector:test_exit_connector()
    lu.assert_equals(C.fqn(fsm), "root.recharging")
 end
 
+-- connectors never complete, so e_done on a transition leaving one is an error
+function TestConnector:test_init_rejects_e_done_after_connector()
+   local errs = {}
+   local fsm = rfsm.init(rfsm.csta{
+      info=false, warn=false,
+      err=function(...) errs[#errs+1] = table.concat({...}, " ") end,
+      a = rfsm.sista{},
+      b = rfsm.sista{},
+      c = rfsm.conn{},
+      rfsm.trans{ src='initial', tgt='a' },
+      rfsm.trans{ src='a', tgt='c' },
+      rfsm.trans{ src='c', tgt='b', events={ 'e_done' } },
+   })
+   lu.assert_false(fsm)
+   lu.assert_str_contains(table.concat(errs, "\n"), "e_done after a connector")
+end
+
 return TestConnector

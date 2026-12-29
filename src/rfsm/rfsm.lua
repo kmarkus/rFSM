@@ -432,15 +432,23 @@ end
 
 ----------------------------------------
 -- expand e_done events into e_done@fqn
+-- returns false if e_done is used on a transition leaving a connector:
+-- connectors never complete, so it could never trigger.
 local function expand_e_done(fsm)
-   M.mapfsm(function (tr, p)
-	     if not tr.events then return end
-	     for i=1,#tr.events do
-		if tr.events[i] == 'e_done' then
-		   tr.events[i] = 'e_done' .. '@' .. tr.src._fqn
-		end
-	     end
-	  end, fsm, M.is_trans)
+   local function __expand_e_done(tr)
+      for i,e in ipairs(tr.events or {}) do
+	 if e == 'e_done' then
+	    if M.is_conn(tr.src) then
+	       fsm.err("ERROR: " .. tostring(tr) .. ": e_done after a connector never " ..
+		       "triggers, move it to the transition leaving the state")
+	       return false
+	    end
+	    tr.events[i] = 'e_done@' .. tr.src._fqn
+	 end
+      end
+      return true
+   end
+   return utils.andt(M.mapfsm(__expand_e_done, fsm, M.is_trans))
 end
 
 ----------------------------------------
@@ -720,7 +728,7 @@ function M.init(fsm_templ)
 
    add_otrs(fsm) -- add outgoing transition table
    M.check_no_otrs(fsm)
-   expand_e_done(fsm)
+   if not expand_e_done(fsm) then return false end
    sort_otrs_pn(fsm)
 
    fsm._act_leaf = false
