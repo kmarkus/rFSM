@@ -1,7 +1,7 @@
 # Example state machine diagrams
 
 These diagrams are rendered from the models in [`../../../examples/`](../../../examples)
-with the [`rfsm.plantuml`](../../../README.md#rfsmplantuml-plantuml-state-diagram-export)
+with the [`rfsm.plantuml`](../../../README.md#rfsm2plantuml-plantuml-state-diagram-export)
 exporter. Regenerate them with:
 
 ```sh

@@ -1,20 +1,35 @@
-![rFSM logo](doc/rFSM_logo.jpg)
+<div align="center">
 
-# rFSM Statecharts
+<img src="doc/rFSM_logo.jpg" alt="rFSM" width="460">
 
-[![pipeline](https://gitlab.com/kmarkus/rFSM/badges/master/pipeline.svg)](https://gitlab.com/kmarkus/rFSM/-/pipelines)
+# Statecharts for Lua
 
-rFSM is a small and powerful Statechart implementation. It is mainly
-designed for *Coordination* of complex systems but is not limited to
-that. rFSM is written in pure Lua and is therefore highly portable and
-embeddable. As a Lua domain specific language rFSM inherits the
-extensibility of its host language.
+[![pipeline status](https://gitlab.com/kmarkus/rFSM/badges/master/pipeline.svg)](https://gitlab.com/kmarkus/rFSM/-/pipelines)
 
+**[Install](#installing) · [Quickstart](#quickstart) · [Models](#specifying-rfsm-models) · [Running](#executing-rfsm-models) · [Extensions](#extensions) · [Tools](#tools) · [Examples](#examples) · [API](#api) · [FAQ](#faq) · [ChangeLog](#changelog)**
+
+</div>
+
+rFSM is a small *Statechart* implementation in pure Lua. It is mainly
+designed for the *Coordination* of complex systems such as robots, but
+is not limited to that:
+
+- **hierarchical** (composite) states and **completion events**
+- **composable**: state machines are states and can be reused in larger
+  state machines
+- **extensible**: plugins add time events, event memory, sequential AND
+  states and more
+- **portable**: runs on Lua 5.1 to 5.5 and LuaJIT, easy to embed
+- **real-time safe** operation possible using lua-tlsf/rtp
+  <sup>[1]</sup>
+- **command-line** tools: `rfsm-sim`, `rfsm2json` and `rfsm2plantuml`
+
+<details>
+<summary>Table of contents</summary>
 
 <!-- markdown-toc start - Don't edit this section. Run M-x markdown-toc-refresh-toc -->
-**Table of Contents**
-- [Install](#install)
-- [Introduction](#introduction)
+- [Installing](#installing)
+- [Quickstart](#quickstart)
 - [Specifying rFSM models](#specifying-rfsm-models)
     - [States (`rfsm.state`)](#states-rfsmstate)
         - [The doo function](#the-doo-function)
@@ -23,7 +38,6 @@ extensibility of its host language.
     - [Handling errors (`e_fsm_error`)](#handling-errors-e_fsm_error)
     - [Connector (`rfsm.connector`)](#connector-rfsmconnector)
 - [Executing rFSM models](#executing-rfsm-models)
-- [Common pitfalls](#common-pitfalls)
 - [Extensions](#extensions)
     - [`rfsm.timeevent`](#rfsmtimeevent)
     - [`rfsm.emem`: event memory extension](#rfsmemem-event-memory-extension)
@@ -35,63 +49,62 @@ extensibility of its host language.
     - [`rfsm-sim` tool: simple rfsm simulator](#rfsm-sim-tool-simple-rfsm-simulator)
     - [`rfsm2json`: convert a model to JSON](#rfsm2json-convert-a-model-to-json)
     - [`rfsm2plantuml`: PlantUML state diagram export](#rfsm2plantuml-plantuml-state-diagram-export)
-- [More examples, tips and tricks](#more-examples-tips-and-tricks)
+- [Examples](#examples)
     - [A more complete example](#a-more-complete-example)
     - [How to compose state machines](#how-to-compose-state-machines)
     - [Using rfsm with Orocos RTT](#using-rfsm-with-orocos-rtt)
-- [API Summary](#api-summary)
+- [API](#api)
     - [State specification](#state-specification)
     - [Operational functions](#operational-functions)
     - [Hooks](#hooks)
+- [Tests](#tests)
+- [License](#license)
+- [FAQ](#faq)
+    - [How to use a reserved Lua keyword as a state name](#how-to-use-a-reserved-lua-keyword-as-a-state-name)
+    - [My `entry` function is executed when the model is loaded](#my-entry-function-is-executed-when-the-model-is-loaded)
+    - [Sending `e_done` from the outside has no effect](#sending-e_done-from-the-outside-has-no-effect)
+    - [My FSM is using up 100% CPU](#my-fsm-is-using-up-100-cpu)
+    - [My FSM is doing nothing and guards are not executed](#my-fsm-is-doing-nothing-and-guards-are-not-executed)
+- [ChangeLog](#changelog)
 - [Footnotes](#footnotes)
 - [Acknowledgement](#acknowledgement)
+
 <!-- markdown-toc end -->
 
-## Install
+</details>
 
-Just run `make install` to install for Lua 5.1, 5.2, 5.3, 5.4 and 5.5.
+## Installing
 
-Alternatively, add the `src/` directory of this repo to your Lua module
-path (e.g. `LUA_PATH="/path/to/rFSM/src/?.lua;/path/to/rFSM/src/?/init.lua;$LUA_PATH"`).
+```sh
+$ sudo make install
+```
+
+This installs rFSM for Lua 5.1, 5.2, 5.3, 5.4 and 5.5. Alternatively,
+add the `src/` directory of this repo to your Lua module path:
+
+```sh
+$ export LUA_PATH="/path/to/rFSM/src/?.lua;/path/to/rFSM/src/?/init.lua;$LUA_PATH"
+```
 
 The only *runtime* dependency is the (pure Lua)
 [`uutils`](https://github.com/kmarkus/uutils) module (which itself has
-no dependencies). The colorized pretty-printer ([`rfsm.pp`](#rfsmpp-configurable-and-colorized-debug-output))
-additionally uses `ansicolors`, and the test-suite uses
-[`luaunit`](https://github.com/bluebird75/luaunit).
+no dependencies). The colorized pretty-printer
+([`rfsm.pp`](#rfsmpp-configurable-and-colorized-debug-output))
+additionally uses `ansicolors`, which is part of `uutils`.
 
-To run the test-suite:
+## Quickstart
 
-```sh
-make test          # or: cd tests && ./run.lua
-```
-
-## Introduction
-
-**rFSM** is a minimal *Statechart* flavor designed for the
-*Coordination* of complex systems such as robots. It has the following
-features:
-
--   Hierarchical (composite) states
--   Completion events
--   Parametrizable and reusable states
--   Easy to build statemachines by composing existing states/state machines
--   Plugin mechanism permits extending the core engine. Available
-	plugins include timeevents, event memory, sequential AND states
-	and more.
--   Real-time safe operation possible using lua-tlsf/rtp <sup>[1]</sup>
-
-The following shows a simple hello\_world example
+A state machine that prints hello and world:
 
 ```Lua
-1  return rfsm.state {
-2     hello = rfsm.state { exit=function() print("hello") end },
-3     world = rfsm.state { entry=function() print("world") end },
-4
-5     rfsm.transition { src='initial', tgt='hello' },
-6     rfsm.transition { src='hello', tgt='world', events={ 'e_done' } },
-7     rfsm.transition { src='world', tgt='hello', events={ 'e_restart' } },
-8  }
+return rfsm.state {
+   hello = rfsm.state { exit=function() print("hello") end },
+   world = rfsm.state { entry=function() print("world") end },
+
+   rfsm.transition { src='initial', tgt='hello' },
+   rfsm.transition { src='hello', tgt='world', events={ 'e_done' } },
+   rfsm.transition { src='world', tgt='hello', events={ 'e_restart' } },
+}
 ```
 
 ![uml diagram of the hello world example](doc/img/example1.png)
@@ -269,7 +282,7 @@ configurable pretty printing of debug output is provided by the
 (described below).
 
 > **Note:** the names `err`, `warn`, `info`, `dbg` and `getevents` are
-> reserved for these toplevel hooks — do not use them as state or
+> reserved for these toplevel hooks, do not use them as state or
 > connector names.
 
 **The** `getevents` **hook.** The `getevents` hook is called by the
@@ -300,7 +313,7 @@ rfsm.transition {
 
 The above defines a transition between stateX and stateY which is
 triggered by the events `e1` *or* `e2` (i.e. event lists have **OR**
-semantics — *any* of the listed events enables the transition). To
+semantics: *any* of the listed events enables the transition). To
 trigger only after *several* events have been received, possibly across
 different steps, use the [`rfsm.await`](#rfsmawait-trigger-transition-only-after-receiving-multiple-events)
 extension.
@@ -510,67 +523,6 @@ To directly send events to the fsm the function `rfsm.send_events(fsm,
 e1, e2, ...)` can be used. The first argument is the fsm to which all
 subsequent event arguments are sent to.
 
-## Common pitfalls
-
-1. Name clashes between state/connector names with reserved Lua
-   keywords.
-
-   This can be worked around by using the following syntax:
-
-```Lua
-['end'] = rfsm.state{...}
-```
-
-2. Executing functions accidentially
-
-It is a common mistake to execute externally defined functions instead
-of adding references to them:
-
-```Lua
-stateX = rfsm.state{ entry = my_func() }
-```
-
-The (likely) mistake above is to execute `my_func` and assigning the
-result to entry instead of assigning `my_func`:
-
-```Lua
-stateX = rfsm.state{ entry = my_func }
-```
-
-Of course the first example would be perfectly valid if `my_func()`
-returned a function as a result!
-
-3.  Why doesn't my statemachine react if I send a completion event
-	`e_done` from the outside?
-
-	Short answer: because it is a syntactic shortcut for the
-	completion event **of the source state** of the transition which
-	it is defined on. During initalization it is transformed to
-	`e_done@fqn` (e.g. `e_root@root.stateA.stateB`) If you send in the
-	expanded completion event it will work.
-
-	Explanation: a completion event only makes sense in the context of
-	a state which completed. Making the state which has completed
-	explicit in the event avoids accidentially triggering a transition
-	labeled with a higher priority completion event that has nothing
-	to do with the current one.
-
-	The same holds true for `rfsm.timeevent` based timeevents.
-
-4.  My FSM is using up 100% CPU, what's wrong?
-
-	Most likely you have defined a long running `doo` function that
-	does not call `rfsm.yield` with a `true` argument (the idle
-	flag). Therefore the rFSM engine calls the `doo` function in a
-	tight loop.
-
-5.  My FSM is doing nothing, my guard are not executed, &#x2026; ,
-	although I'm running `step` or `run` periodically!
-
-	rFSM will only attempt to transition if it has at least one event
-	in the queue! If you only want to transition based on guards,
-	raise a dummy event (e.g. "e\_any").
-
 ## Extensions
 
 Extensions are Lua modules that are `require`d alongside your model to
@@ -639,7 +591,6 @@ a fixed frequency or that never go idle.
 
 > **Note**: the old `"e_after(1.5)"` string syntax is still supported,
 > but deprecated.
-
 
 ### `rfsm.emem`: event memory extension
 
@@ -778,7 +729,7 @@ Command-line programs for working with rFSM models from the outside.
 
 A small command line simulator for running a fsm *interactively*. It
 drops into an interactive Lua prompt; type `help()` to list the
-available commands (`step`, `se`, `run`, `pp`, …).
+available commands (`step`, `se`, `run`, `pp`, ...).
 
 ```sh
 $ tools/rfsm-sim examples/hello_world.lua
@@ -804,7 +755,7 @@ $ tools/rfsm2plantuml examples/composite_nested.lua
 
 The output can be rendered with the `plantuml` command line tool or any
 PlantUML server. The underlying `rfsm.plantuml` Lua module can also be
-used directly from code — it is pure Lua with no external dependencies:
+used directly from code, it is pure Lua with no external dependencies:
 
 ```Lua
 local plantuml = require("rfsm.plantuml")
@@ -813,7 +764,7 @@ print(plantuml.encode(fsm, "my model"))   -- return diagram as a string
 plantuml.save(fsm, "mymodel.puml")         -- ... or write it to a file
 ```
 
-## More examples, tips and tricks
+## Examples
 
 The [`examples/`](examples) directory contains many small models. A
 gallery of rendered state diagrams is available in
@@ -898,12 +849,11 @@ Make sure not to forget the ',' after the `rfsm.load()` statement!
 
 The [LuaCookbook](http://www.orocos.org/wiki/orocos/toolchain/LuaCookbook) page describes how to do this.
 
-## API Summary
+## API
 
 ### State specification
 
 Functions to define rFSM:
-
 
 |  Function      | Short aliases          | Description         |
 |----------------|------------------------|---------------------|
@@ -912,12 +862,10 @@ Functions to define rFSM:
 | `transition{}` | `trans{}`              | create a transition |
 
 (`sista` and `csta` are historical aliases for *simple* and *composite*
-state; both are identical to `state` — whether a state is composite or
+state; both are identical to `state`: whether a state is composite or
 a leaf is derived from whether it contains substates.)
 
-
 ### Operational functions
-
 
 |  Function                       |  Description                                         |
 |---------------------------------|------------------------------------------------------|
@@ -930,7 +878,6 @@ a leaf is derived from whether it contains substates.)
 | `rfsm.reset(fsm)`               | reset to the inactive state (re-enters on next step) |
 | `fqn rfsm.get_actleaf_fqn(fsm)` | fqn of the active leaf state (or `nil`)              |
 | `tab rfsm.get_active_conf(fsm)` | list of active state fqns from root down to the leaf |
-
 
 ### Hooks
 
@@ -945,7 +892,6 @@ machine.
 | `warn`              | called to output warnings. Set to false to disable. Default stderr.                |
 | `err`               | called to output errors. Set to false to disable. Default stderr.                  |
 | `table getevents()` | function which returns a table of new events which have occurred.                  |
-
 
 Lower level functions (not for normal use):
 
@@ -962,42 +908,104 @@ Use these to manage step hooks. Setting `pre_step_hook` and
 `idle_hook(fsm)`: if defined, called *instead* of returning from
 step/run functions. Used only for debugging purposes.
 
+## Tests
 
-## API Changes
+```sh
+$ make test
+```
+
+or run them directly with a specific Lua version:
+
+```sh
+$ cd tests && lua5.4 run.lua
+```
+
+The tests require [`luaunit`](https://github.com/bluebird75/luaunit)
+(Debian package `lua-unit`). See [`tests/README.md`](tests/README.md)
+for more.
+
+## License
+
+BSD 3-Clause, see [COPYING](COPYING).
+
+## FAQ
+
+### How to use a reserved Lua keyword as a state name
+
+```Lua
+['end'] = rfsm.state{...}
+```
+
+### My `entry` function is executed when the model is loaded
+
+It is a common mistake to execute externally defined functions instead
+of adding references to them:
+
+```Lua
+stateX = rfsm.state{ entry = my_func() }   -- wrong: calls my_func
+stateX = rfsm.state{ entry = my_func }     -- correct
+```
+
+The first line is only valid if `my_func()` returns a function.
+
+### Sending `e_done` from the outside has no effect
+
+`e_done` is a shortcut for the completion event **of the source state**
+of the transition which it is defined on. During initialization it is
+transformed to `e_done@fqn` (e.g. `e_done@root.stateA.stateB`). If you
+send in the expanded completion event it will work.
+
+A completion event only makes sense in the context of a state which
+completed. Making this state explicit in the event avoids accidentally
+triggering a transition labeled with a higher priority completion event
+that has nothing to do with the current one.
+
+The same holds true for `rfsm.timeevent` based timeevents.
+
+### My FSM is using up 100% CPU
+
+Most likely you have defined a long running `doo` function that does not
+call `rfsm.yield` with a `true` argument (the idle flag). Therefore the
+rFSM engine calls the `doo` function in a tight loop.
+
+### My FSM is doing nothing and guards are not executed
+
+rFSM will only attempt to transition if there is at least one event in
+the queue, also if you call `step` or `run` periodically. If you only
+want to transition based on guards, raise a dummy event (e.g. `e_any`).
+
+## ChangeLog
 
 - `timeevents`: the `gettime` hook must return the time in nanoseconds.
 - transition `effect` functions now receive the triggering `events`
   table as their fourth argument: `effect(fsm, tr, 'effect', events)`.
 - the Lua modules now live under `src/rfsm/`; the `require` names are
-  unchanged (`rfsm`, `rfsm.pp`, `rfsm.timeevent`, …).
-
+  unchanged (`rfsm`, `rfsm.pp`, `rfsm.timeevent`, ...).
 - `rfsm.init` now fails if the `src` or `tgt` of a transition is not a
   state or connector (e.g. a plain table instead of `rfsm.state{}`).
 - `rfsm.init` now fails if `e_done` is used on a transition leaving a
   connector. It never triggered, use it on the transition leaving the
   state.
-
 - the event `e_fsm_error` is raised if an `entry`, `doo`, `exit` or
-  `effect` function fails — see
+  `effect` function fails, see
   [Handling errors](#handling-errors-e_fsm_error).
 
 **New, backwards-compatible additions:**
 
 - **String / predicate events**: `events` may be given as a bare string
   (`events='e_foo'`) or contain *predicate functions* for *wildcard*
-  matching — see [Transitions](#transitions-rfsmtransition).
+  matching, see [Transitions](#transitions-rfsmtransition).
 - **Absolute time events**: `rfsm.timeevent.e_at(abstime)` fires once the
-  clock reaches `abstime` — see [`rfsm.timeevent`](#rfsmtimeevent).
+  clock reaches `abstime`, see [`rfsm.timeevent`](#rfsmtimeevent).
 - **`rfsm.load_str(str)`**: build a model from a string instead of a file,
-  e.g. `rfsm.init(rfsm.load_str("return rfsm.state{}"))` — see
+  e.g. `rfsm.init(rfsm.load_str("return rfsm.state{}"))`, see
   [Operational functions](#operational-functions).
 - **`rfsm.get_active_conf(fsm)`**: return the active state configuration
-  as a list of fqns — see [Operational functions](#operational-functions).
+  as a list of fqns, see [Operational functions](#operational-functions).
 - **`rfsm.pre_step_hook_rm` / `rfsm.post_step_hook_rm`**: remove a
-  previously installed step hook — see [Hooks](#hooks).
-- **`rfsm.plantuml`**: a pure-Lua *PlantUML* state-diagram exporter — see
-  [`rfsm.plantuml`](#rfsmplantuml-plantuml-state-diagram-export).
-
+  previously installed step hook, see [Hooks](#hooks).
+- **`rfsm.plantuml`**: a pure-Lua *PlantUML* state-diagram exporter, see
+  [`rfsm.plantuml`](#rfsm2plantuml-plantuml-state-diagram-export).
 
 ## Footnotes
 
